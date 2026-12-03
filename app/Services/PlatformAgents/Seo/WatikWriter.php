@@ -220,7 +220,7 @@ class WatikWriter
                     'required' => ['h', 'p', 'list', 'ol'],
                     'properties' => [
                         'h' => ['type' => 'string'],
-                        'p' => ['type' => 'array', 'minItems' => 3, 'items' => ['type' => 'string', 'minLength' => 400]],
+                        'p' => ['type' => 'array', 'minItems' => 3, 'items' => ['type' => 'string', 'minLength' => 550]],
                         'list' => ['type' => 'array', 'items' => ['type' => 'string']],
                         'ol' => ['type' => 'boolean'],
                     ],
