@@ -80,9 +80,10 @@ class WatikSeoAgentTest extends TestCase
             'image_prompt' => 'Kasir cafe Indonesia sedang mengikuti SOP pembukaan shift.',
         ];
         Http::fakeSequence()
-            ->push(['output_text' => json_encode($article, JSON_UNESCAPED_UNICODE), 'output' => [['content' => [['type' => 'output_text', 'text' => json_encode($article), 'annotations' => [
+            ->push(['output_text' => 'Dossier riset SOP kasir cafe.', 'output' => [['content' => [['type' => 'output_text', 'text' => 'Dossier riset SOP kasir cafe.', 'annotations' => [
                 ['type' => 'url_citation', 'url' => 'https://example.com/a'], ['type' => 'url_citation', 'url' => 'https://example.com/b'], ['type' => 'url_citation', 'url' => 'https://example.com/c'],
             ]]]]]], 200)
+            ->push(['output_text' => json_encode($article, JSON_UNESCAPED_UNICODE), 'output' => [['content' => [['type' => 'output_text', 'text' => json_encode($article), 'annotations' => []]]]]], 200)
             ->push(['data' => [['b64_json' => base64_encode('fake-webp')]]], 200);
 
         $first = app(WatikWriter::class)->publish('08:00');
@@ -93,6 +94,6 @@ class WatikSeoAgentTest extends TestCase
         $this->assertSame(1, SeoArticle::count());
         Storage::disk('public')->assertExists('articles/watik/cara-membuat-sop-kasir-cafe.webp');
         $this->get('/artikel/cara-membuat-sop-kasir-cafe')->assertOk()->assertSee('Sumber riset')->assertSee('Watik');
-        Http::assertSentCount(2);
+        Http::assertSentCount(3);
     }
 }

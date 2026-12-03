@@ -12,6 +12,7 @@ use App\Models\PlatformAiRecord;
 use App\Models\PlatformAiTask;
 use App\Models\PlatformAiTaskExecution;
 use App\Services\PlatformAgents\AgentBrain;
+use App\Services\PlatformAgents\Seo\WatikWriter;
 use App\Services\PlatformAgents\ResponseGuard;
 use App\Services\PlatformAgents\TrialAgent;
 use Illuminate\Support\Facades\Cache;
@@ -208,7 +209,7 @@ Temuan terakhirku: {$latest['summary']}";
     }
 
     /** Tugas yang boleh dikerjakan sendiri oleh agen: murni baca data dan tulis hasil di dalam Yoka. */
-    public const EXECUTABLE_TYPES = ['chat_task', 'chat_decision', 'chat_strategy', 'manual'];
+    public const EXECUTABLE_TYPES = ['chat_task', 'chat_decision', 'chat_strategy', 'manual', 'seo_article'];
 
     public function canExecute(PlatformAiTask $task): bool
     {
@@ -294,7 +295,17 @@ Temuan terakhirku: {$latest['summary']}";
         }
 
         try {
-            $report = app(AgentBrain::class)->execute($task->agent, $task);
+            if ($task->agent->key === 'seo' && in_array($task->type, ['seo_article', 'chat_task', 'manual'], true)) {
+                $article = app(WatikWriter::class)->publish('task-'.$task->id);
+                if (! $article) {
+                    throw new \RuntimeException('Watik tidak menerbitkan artikel karena agen nonaktif, slot sudah dipakai, atau batas dua artikel hari ini tercapai.');
+                }
+                $report = "Bos, artikelnya sudah benar-benar terbit: {$article->title}. URL: ".route('articles.show', $article->slug);
+                $result = ['report' => $report, 'article_id' => $article->id, 'article_url' => route('articles.show', $article->slug)];
+            } else {
+                $report = app(AgentBrain::class)->execute($task->agent, $task);
+                $result = ['report' => $report];
+            }
         } catch (\Throwable $e) {
             Log::warning('Platform AI task execution failed', ['task' => $task->id, 'exception' => class_basename($e)]);
             $fail('koneksi analisis sedang bermasalah.');
@@ -302,8 +313,8 @@ Temuan terakhirku: {$latest['summary']}";
             return;
         }
 
-        $task->update(['status' => 'completed', 'executed_at' => now(), 'result' => ['report' => $report], 'error' => null]);
-        $execution->update(['status' => 'completed', 'result' => ['report' => $report], 'finished_at' => now()]);
+        $task->update(['status' => 'completed', 'executed_at' => now(), 'result' => $result, 'error' => null]);
+        $execution->update(['status' => 'completed', 'result' => $result, 'finished_at' => now()]);
         $task->agent->messages()->create([
             'role' => 'assistant', 'content' => $report,
             'meta' => ['mode' => 'ai', 'proactive' => true, 'task_id' => $task->id, 'executed' => true],
@@ -344,7 +355,7 @@ Temuan terakhirku: {$latest['summary']}";
         }
 
         $titles = [];
-        foreach (PlatformAiTask::with('agent')->whereIn('id', $ids)->where('status', 'proposed')->whereIn('type', ['chat_task', 'chat_decision', 'chat_strategy'])->get() as $task) {
+        foreach (PlatformAiTask::with('agent')->whereIn('id', $ids)->where('status', 'proposed')->whereIn('type', ['chat_task', 'chat_decision', 'chat_strategy', 'seo_article'])->get() as $task) {
             $task->update(['status' => 'approved', 'approved_by' => $adminId, 'approved_at' => now(), 'idempotency_key' => (string) Str::uuid()]);
             PlatformActivityLog::record('ai.task.approve', "Menyetujui tugas {$task->title} lewat chat.", $task);
             $this->dispatchExecution($task->fresh());

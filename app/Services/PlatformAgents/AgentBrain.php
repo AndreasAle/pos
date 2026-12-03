@@ -635,10 +635,11 @@ PROMPT;
             return ['ok' => false, 'error' => 'Batas kedalaman delegasi tercapai.'];
         }
 
+        $taskType = $target->key === 'seo' && $kind === 'task' ? 'seo_article' : 'chat_'.$kind;
         $task = $target->tasks()->create([
             'parent_task_id' => $parent?->id, 'delegated_by_agent_id' => $target->is($agent) ? null : $agent->id,
             'delegation_depth' => max(0, $depth),
-            'type' => 'chat_'.$kind, 'title' => $title, 'summary' => $summary, 'risk' => $risk,
+            'type' => $taskType, 'title' => $title, 'summary' => $summary, 'risk' => $risk,
             'status' => 'proposed', 'requires_approval' => true,
             'payload' => array_filter(['source' => $this->origin ? 'telegram' : 'chat', 'kind' => $kind, 'created_by_agent' => $agent->key, 'telegram_origin' => $this->origin]),
         ]);

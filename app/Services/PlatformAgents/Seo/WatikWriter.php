@@ -88,6 +88,79 @@ class WatikWriter
     private function researchAndWrite(): array
     {
         $existing = collect(\App\Http\Controllers\ArticleController::articles())->pluck('keyword')->join(', ');
+        $client = fn () => Http::baseUrl(rtrim((string) config('services.yoka_ai.url'), '/'))
+            ->withToken(config('services.yoka_ai.key'))->timeout(180)->retry(3, 2000);
+        $research = $client()->post('/responses', [
+            'model' => config('services.yoka_ai.deep_model') ?: config('services.yoka_ai.model'),
+            'tools' => [['type' => 'web_search', 'search_context_size' => 'high']],
+            'input' => [[
+                'role' => 'system',
+                'content' => [['type' => 'input_text', 'text' => 'Kamu peneliti SEO Yoka POS. Lakukan pencarian web nyata. Pilih satu long-tail keyword Indonesia yang relevan untuk pemilik cafe, restoran, toko, kasir, stok, HPP, QRIS, atau laporan usaha. Utamakan sumber primer dan resmi. Buat dossier riset lengkap dengan fakta, search intent, sudut pembahasan, dan sedikitnya tiga sumber. Semua fakta harus memiliki citation. Jangan menulis artikel dulu.']],
+            ], [
+                'role' => 'user',
+                'content' => [['type' => 'input_text', 'text' => "Keyword yang sudah ada dan tidak boleh diulang: {$existing}."]],
+            ]],
+            'max_output_tokens' => 5000,
+        ])->throw()->json();
+
+        $dossier = $this->outputText($research);
+        $citedUrls = $this->citedUrls($research);
+        if (! $dossier || count($citedUrls) < 3) {
+            throw new RuntimeException('Riset web Watik tidak menghasilkan sedikitnya tiga sumber tercatat.');
+        }
+        $allowedSources = collect($citedUrls)->map(fn ($url) => '- '.$url)->join("\n");
+        $response = $client()->post('/responses', [
+            'model' => config('services.yoka_ai.deep_model') ?: config('services.yoka_ai.model'),
+            'input' => [[
+                'role' => 'system',
+                'content' => [['type' => 'input_text', 'text' => 'Kamu Watik, editor SEO Yoka POS. Ubah dossier menjadi artikel Bahasa Indonesia yang natural, tajam, dan praktis. Jangan membuat klaim di luar dossier. Sources hanya boleh memakai URL persis dari daftar sumber yang diizinkan.']],
+            ], [
+                'role' => 'user',
+                'content' => [['type' => 'input_text', 'text' => "DOSSIER RISET:\n{$dossier}\n\nSUMBER YANG DIIZINKAN:\n{$allowedSources}\n\nBuat artikel mendalam 1.200-1.800 kata mengikuti schema. Setiap section wajib berisi sedikitnya 3 paragraf substantif. FAQ minimal 3. Image prompt harus relevan, fotorealistis, tanpa teks/logo/watermark."]],
+            ]],
+            'text' => ['format' => ['type' => 'json_schema', 'name' => 'watik_seo_article', 'strict' => true, 'schema' => $this->articleSchema()]],
+            'max_output_tokens' => 12000,
+        ])->throw()->json();
+
+        $text = $this->outputText($response);
+        $decoded = is_string($text) ? json_decode(trim(Str::of($text)->replaceMatches('/^```json|```$/m', '')), true) : null;
+        if (! is_array($decoded)) {
+            throw new RuntimeException('Watik menerima draf artikel yang tidak valid.');
+        }
+        $decoded['links'] = [];
+        $decoded['faq'] = collect($decoded['faq'] ?? [])->map(fn ($faq) => array_is_list($faq)
+            ? $faq
+            : [(string) ($faq['question'] ?? ''), (string) ($faq['answer'] ?? '')])->all();
+        $decoded['_cited_urls'] = $citedUrls;
+
+        return $decoded;
+    }
+
+    private function outputText(array $response): ?string
+    {
+        $text = data_get($response, 'output_text');
+        if (is_string($text) && $text !== '') {
+            return $text;
+        }
+        $content = collect(data_get($response, 'output', []))->flatMap(fn ($item) => data_get($item, 'content', []))
+            ->first(fn ($item) => ($item['type'] ?? null) === 'output_text');
+
+        return is_array($content) && is_string($content['text'] ?? null) ? $content['text'] : null;
+    }
+
+    private function citedUrls(array $response): array
+    {
+        return collect(data_get($response, 'output', []))
+            ->flatMap(fn ($item) => data_get($item, 'content', []))
+            ->flatMap(fn ($content) => data_get($content, 'annotations', []))
+            ->filter(fn ($annotation) => ($annotation['type'] ?? null) === 'url_citation')
+            ->map(fn ($annotation) => $annotation['url'] ?? data_get($annotation, 'url_citation.url'))
+            ->filter()->unique()->values()->all();
+    }
+
+    private function legacyResearchAndWrite(): array
+    {
+        $existing = collect(\App\Http\Controllers\ArticleController::articles())->pluck('keyword')->join(', ');
         $response = Http::baseUrl(rtrim((string) config('services.yoka_ai.url'), '/'))
             ->withToken(config('services.yoka_ai.key'))->timeout(120)->retry(3, 2000)->post('/responses', [
                 'model' => config('services.yoka_ai.deep_model') ?: config('services.yoka_ai.model'),

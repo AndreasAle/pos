@@ -482,6 +482,8 @@ class AiTeamController extends Controller
                 => 'Draf WhatsApp hanya bisa dikirim lewat tombol "Setujui & kirim" di detail tugas, tidak dengan menggeser kartu.',
             $task->type === 'commercial_proposal'
                 => 'Harga khusus diputuskan lewat tombol Setujui/Tolak di detail tugas, tidak dengan menggeser kartu.',
+            $task->agent?->key === 'seo' && $status === 'completed' && blank(data_get($task->result, 'article_id'))
+                => 'Tugas Watik baru boleh selesai setelah artikel benar-benar terbit. Pindahkan ke Berjalan agar Watik meriset, membuat gambar, dan memublikasikannya.',
             default => null,
         };
         if ($blocked) {
@@ -491,7 +493,7 @@ class AiTeamController extends Controller
         }
         $changes = ['status' => $status];
         if ($status === 'approved') {
-            $changes += ['approved_by' => auth('platform')->id(), 'approved_at' => now(), 'idempotency_key' => (string) Str::uuid()];
+            $changes += ['approved_by' => auth('platform')->id(), 'approved_at' => now(), 'idempotency_key' => (string) Str::uuid(), 'executed_at' => null, 'error' => null];
         }
         if ($status === 'completed') {
             $changes['executed_at'] = now();
