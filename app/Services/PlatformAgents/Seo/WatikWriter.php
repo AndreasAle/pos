@@ -212,7 +212,7 @@ class WatikWriter
             'required' => ['title', 'slug', 'description', 'keyword', 'category', 'intro', 'sections', 'faq', 'sources', 'image_prompt'],
             'properties' => [
                 'title' => ['type' => 'string'], 'slug' => ['type' => 'string'],
-                'description' => ['type' => 'string'], 'keyword' => ['type' => 'string'],
+                'description' => ['type' => 'string', 'maxLength' => 155], 'keyword' => ['type' => 'string'],
                 'category' => ['type' => 'string', 'enum' => ['Keuangan', 'Operasional']],
                 'intro' => ['type' => 'string'], 'image_prompt' => ['type' => 'string'],
                 'sections' => ['type' => 'array', 'minItems' => 5, 'items' => [
