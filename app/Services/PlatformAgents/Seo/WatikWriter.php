@@ -97,7 +97,11 @@ class WatikWriter
                     'content' => [['type' => 'input_text', 'text' => 'Kamu Watik, SEO Content Strategist Yoka POS. Riset web secara nyata sebelum menulis. Pilih long-tail keyword Indonesia dengan search intent informasional/komersial yang relevan untuk pemilik cafe, restoran, toko, kasir, stok, HPP, QRIS, atau laporan usaha. Utamakan sumber primer, resmi, dan kredibel. Jangan membuat statistik, kutipan, fitur Yoka, harga, atau klaim hukum yang tidak ada di sumber. Tulis Bahasa Indonesia natural, tajam, praktis, bukan bahasa AI. Balas hanya JSON valid.']],
                 ], [
                     'role' => 'user',
-                    'content' => [['type' => 'input_text', 'text' => "Keyword yang sudah ada dan tidak boleh diulang: {$existing}. Buat satu artikel 1.200-1.800 kata. JSON wajib: title, slug, description (maks 155 karakter), keyword, category (Keuangan atau Operasional), intro, sections (array minimal 5; tiap item h, p array, list opsional), faq (minimal 3 pasangan array [pertanyaan,jawaban]), links (array kosong), sources (minimal 3 item dengan title,url,publisher), image_prompt. Image prompt harus menggambarkan situasi usaha Indonesia yang relevan, fotorealistis, tanpa teks/logo/watermark."]],
+                    'content' => [['type' => 'input_text', 'text' => "Keyword yang sudah ada dan tidak boleh diulang: {$existing}. Buat satu artikel 1.200-1.800 kata. Ikuti schema JSON yang diberikan: sections minimal 5; tiap section berisi h, p, list, dan ol. FAQ minimal 3 objek question dan answer. Sources minimal 3 objek title, url, dan publisher; setiap URL wajib benar-benar berasal dari hasil web search dan memiliki citation. Image prompt harus menggambarkan situasi usaha Indonesia yang relevan, fotorealistis, tanpa teks/logo/watermark."]],
+                ]],
+                'text' => ['format' => [
+                    'type' => 'json_schema', 'name' => 'watik_seo_article', 'strict' => true,
+                    'schema' => $this->articleSchema(),
                 ]],
                 'temperature' => 0.3,
             ])->throw()->json();
@@ -111,6 +115,10 @@ class WatikWriter
         if (! is_array($decoded)) {
             throw new RuntimeException('Watik menerima hasil riset yang tidak valid.');
         }
+        $decoded['links'] = [];
+        $decoded['faq'] = collect($decoded['faq'] ?? [])->map(fn ($faq) => array_is_list($faq)
+            ? $faq
+            : [(string) ($faq['question'] ?? ''), (string) ($faq['answer'] ?? '')])->all();
         $decoded['_cited_urls'] = collect(data_get($response, 'output', []))
             ->flatMap(fn ($item) => data_get($item, 'content', []))
             ->flatMap(fn ($content) => data_get($content, 'annotations', []))
@@ -119,6 +127,40 @@ class WatikWriter
             ->filter()->unique()->values()->all();
 
         return $decoded;
+    }
+
+    private function articleSchema(): array
+    {
+        return [
+            'type' => 'object', 'additionalProperties' => false,
+            'required' => ['title', 'slug', 'description', 'keyword', 'category', 'intro', 'sections', 'faq', 'sources', 'image_prompt'],
+            'properties' => [
+                'title' => ['type' => 'string'], 'slug' => ['type' => 'string'],
+                'description' => ['type' => 'string'], 'keyword' => ['type' => 'string'],
+                'category' => ['type' => 'string', 'enum' => ['Keuangan', 'Operasional']],
+                'intro' => ['type' => 'string'], 'image_prompt' => ['type' => 'string'],
+                'sections' => ['type' => 'array', 'minItems' => 5, 'items' => [
+                    'type' => 'object', 'additionalProperties' => false,
+                    'required' => ['h', 'p', 'list', 'ol'],
+                    'properties' => [
+                        'h' => ['type' => 'string'],
+                        'p' => ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'string']],
+                        'list' => ['type' => 'array', 'items' => ['type' => 'string']],
+                        'ol' => ['type' => 'boolean'],
+                    ],
+                ]],
+                'faq' => ['type' => 'array', 'minItems' => 3, 'items' => [
+                    'type' => 'object', 'additionalProperties' => false,
+                    'required' => ['question', 'answer'],
+                    'properties' => ['question' => ['type' => 'string'], 'answer' => ['type' => 'string']],
+                ]],
+                'sources' => ['type' => 'array', 'minItems' => 3, 'items' => [
+                    'type' => 'object', 'additionalProperties' => false,
+                    'required' => ['title', 'url', 'publisher'],
+                    'properties' => ['title' => ['type' => 'string'], 'url' => ['type' => 'string'], 'publisher' => ['type' => 'string']],
+                ]],
+            ],
+        ];
     }
 
     private function validate(array $article): void
