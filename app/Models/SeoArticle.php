@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class SeoArticle extends Model
+{
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'sections' => 'array',
+            'faq' => 'array',
+            'links' => 'array',
+            'research_sources' => 'array',
+            'published_at' => 'datetime',
+        ];
+    }
+
+    public function agent()
+    {
+        return $this->belongsTo(PlatformAiAgent::class, 'platform_ai_agent_id');
+    }
+}

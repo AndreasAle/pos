@@ -194,7 +194,7 @@ SYS],
         if ($topicHint) {
             $opening = 'Bos minta kalian ngobrol di grup. Bahasannya: "'.Str::limit($topicHint, 300).'". Buka obrolannya dari sudut bidangmu dan colek rekan.';
         }
-        $keys = collect(['chief', 'marketing', 'ads', 'finance', 'accounting', 'cs', 'sales'])->shuffle()->all();
+        $keys = collect(['chief', 'marketing', 'ads', 'finance', 'accounting', 'cs', 'sales', 'seo'])->shuffle()->all();
         $starter = null;
         foreach ($keys as $key) {
             if ($starter = $this->activeAgentWithBot($key)) {
@@ -307,7 +307,7 @@ SYS],
     public function rollCall(PlatformAiTelegramGroup $group, ?string $interactionId, ?int $threadId, ?PlatformAdmin $admin): int
     {
         $answered = 0;
-        foreach (['chief', 'marketing', 'ads', 'finance', 'accounting', 'cs', 'sales'] as $key) {
+        foreach (['chief', 'marketing', 'ads', 'finance', 'accounting', 'cs', 'sales', 'seo'] as $key) {
             $agent = $this->activeAgentWithBot($key);
             if (! $agent) {
                 continue;

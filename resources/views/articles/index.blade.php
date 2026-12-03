@@ -49,7 +49,7 @@
                         <span class="inline-flex rounded-md bg-[#16A34A] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[.11em] text-white">Pilihan editor</span>
                         <span class="mt-4 block max-w-[720px] font-['Plus_Jakarta_Sans'] text-[28px] font-extrabold leading-[1.16] tracking-[-.025em] text-white sm:text-[38px] lg:text-[42px]">{{ $headline['title'] }}</span>
                         <span class="mt-3 hidden max-w-[650px] text-[16px] leading-relaxed text-white/80 sm:block">{{ $headline['description'] }}</span>
-                        <span class="mt-5 flex flex-wrap items-center gap-3 text-[12px] font-bold text-white/75 sm:text-[13px]"><span>Tim Yoka</span><span class="h-1 w-1 rounded-full bg-white/50"></span><span>{{ $formatDate($headline['published']) }}</span><span class="h-1 w-1 rounded-full bg-white/50"></span><span>{{ $headline['minutes'] }} menit baca</span></span>
+                        <span class="mt-5 flex flex-wrap items-center gap-3 text-[12px] font-bold text-white/75 sm:text-[13px]"><span>{{ $headline['author'] ?? 'Tim Yoka' }}</span><span class="h-1 w-1 rounded-full bg-white/50"></span><span>{{ $formatDate($headline['published']) }}</span><span class="h-1 w-1 rounded-full bg-white/50"></span><span>{{ $headline['minutes'] }} menit baca</span></span>
                     </span>
                 </a>
 
