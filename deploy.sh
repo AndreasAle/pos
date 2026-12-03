@@ -85,6 +85,7 @@ php artisan down --retry=5
 trap 'php artisan up' EXIT
 php artisan config:clear
 php artisan migrate --force
+php artisan yoka:ensure-ai-team
 php artisan up
 trap - EXIT
 

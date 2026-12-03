@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\RunIntelligenceAgent;
+use App\Jobs\PublishWatikArticle;
 use App\Jobs\SendDailySummary;
 use App\Jobs\SendLowStockAlert;
 use App\Jobs\SendShiftUnclosedAlert;
@@ -84,6 +85,13 @@ Schedule::call(function () {
 // Pengingat proaktif: agen menyapa lewat chat bila ada keputusan yang menggantung lebih dari sehari.
 Schedule::call(fn () => app(PlatformAiOperations::class)->nudges())->hourly()->name('platform-ai-nudges')->withoutOverlapping();
 
+// Watik: riset web, tulis artikel, buat gambar relevan, lalu terbitkan maksimal dua kali sehari.
+// Job dan service sama-sama idempoten per slot agar cron berulang tidak menggandakan artikel.
+Schedule::call(function () {
+    app(PlatformAiOperations::class)->ensureAgents();
+    PublishWatikArticle::dispatch(now('Asia/Jakarta')->format('H:i'));
+})->twiceDaily(8, 16)->timezone('Asia/Jakarta')->name('watik-seo-publish')->withoutOverlapping();
+
 Schedule::call(fn () => app(PlatformAiEvents::class)->detect())->everyFifteenMinutes()->name('platform-ai-events')->withoutOverlapping();
 
 Schedule::call(function () {
@@ -92,7 +100,7 @@ Schedule::call(function () {
 
 // Shared hosting tidak selalu menyediakan process manager. Cron schedule:run Yoka
 // memproses antrean database sampai kosong tanpa meninggalkan worker permanen.
-Schedule::command('queue:work --stop-when-empty --tries=2 --timeout=180')
+Schedule::command('queue:work --stop-when-empty --tries=2 --timeout=240')
     ->everyMinute()->name('yoka-queue-drain')->withoutOverlapping(10);
 
 Schedule::call(fn () => app(PlatformTelegramNotifications::class)->briefings())

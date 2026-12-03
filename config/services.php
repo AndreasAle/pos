@@ -33,6 +33,11 @@ return [
         'prompt_version' => '2026-11-12.1',
     ],
 
+    'seo_writer' => [
+        'enabled' => (bool) env('WATIK_SEO_ENABLED', true),
+        'image_model' => env('YOKA_AI_IMAGE_MODEL', 'gpt-image-2'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services
@@ -62,6 +67,7 @@ return [
             'accounting' => ['token' => env('TELEGRAM_NANDA_TOKEN'), 'username' => env('TELEGRAM_NANDA_USERNAME'), 'webhook_secret' => env('TELEGRAM_NANDA_WEBHOOK_SECRET')],
             'cs' => ['token' => env('TELEGRAM_ADIT_TOKEN'), 'username' => env('TELEGRAM_ADIT_USERNAME'), 'webhook_secret' => env('TELEGRAM_ADIT_WEBHOOK_SECRET')],
             'sales' => ['token' => env('TELEGRAM_YOSEF_TOKEN'), 'username' => env('TELEGRAM_YOSEF_USERNAME'), 'webhook_secret' => env('TELEGRAM_YOSEF_WEBHOOK_SECRET')],
+            'seo' => ['token' => env('TELEGRAM_WATIK_TOKEN'), 'username' => env('TELEGRAM_WATIK_USERNAME'), 'webhook_secret' => env('TELEGRAM_WATIK_WEBHOOK_SECRET')],
         ],
     ],
 

@@ -59,7 +59,7 @@
                             <h1 class="mt-4 max-w-[900px] font-['Plus_Jakarta_Sans'] text-[32px] font-extrabold leading-[1.13] tracking-[-.035em] sm:text-[44px] lg:text-[50px]">{{ $article['title'] }}</h1>
                         </div>
                         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] font-bold text-slate-500 lg:block lg:space-y-2 lg:border-l lg:border-slate-200 lg:pl-6">
-                            <p class="text-[#0B1B3F]">Oleh Tim Yoka POS</p>
+                            <p class="text-[#0B1B3F]">Oleh {{ $article['author'] ?? 'Tim Yoka POS' }}</p>
                             <time class="block" datetime="{{ $article['published'] }}">{{ \Illuminate\Support\Carbon::parse($article['published'])->locale('id')->translatedFormat('d F Y') }}</time>
                             <p>{{ $article['minutes'] }} menit baca</p>
                         </div>
@@ -104,6 +104,18 @@
                         @endif
                     </section>
                 @endforeach
+
+                @if (! empty($article['sources']))
+                    <section class="mt-14 border-t border-slate-200 pt-10">
+                        <p class="text-[11px] font-extrabold uppercase tracking-[.14em] text-slate-400">Sumber riset</p>
+                        <h2 class="mt-2 font-['Plus_Jakarta_Sans'] text-[22px] font-extrabold tracking-[-.02em]">Referensi yang digunakan</h2>
+                        <ol class="mt-5 space-y-3 text-[14px] leading-relaxed text-slate-600">
+                            @foreach ($article['sources'] as $source)
+                                <li><a href="{{ $source['url'] }}" target="_blank" rel="noopener nofollow" class="font-bold text-[#15803D] hover:underline">{{ $source['title'] }}</a><span class="text-slate-400"> · {{ $source['publisher'] }}</span></li>
+                            @endforeach
+                        </ol>
+                    </section>
+                @endif
 
                 <section class="mt-14 border-t border-slate-200 pt-10">
                     <h2 class="font-['Plus_Jakarta_Sans'] text-[23px] font-extrabold tracking-[-.025em] sm:text-[28px]">Pertanyaan umum</h2>

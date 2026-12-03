@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\SeoArticle;
+use Illuminate\Support\Facades\Schema;
+
 /**
  * Artikel SEO (yokapos.com/artikel): edukasi untuk pemilik kafe, resto, dan toko.
  * Angka di contoh adalah ilustrasi berlabel, bukan data pelanggan. Klaim fitur Yoka hanya
@@ -29,9 +32,9 @@ class ArticleController extends Controller
     }
 
     /** @return array<string, array<string, mixed>> */
-    public static function articles(): array
+    public static function articles(bool $includeGenerated = true): array
     {
-        return [
+        $curated = [
             'cara-menghitung-hpp-menu-cafe' => [
                 'title' => 'Cara Menghitung HPP Menu Cafe (Rumus dan Contoh Lengkap)',
                 'description' => 'Rumus HPP per porsi untuk menu kopi dan makanan, contoh hitungan langkah demi langkah, dan kesalahan yang sering bikin margin bocor.',
@@ -271,5 +274,37 @@ class ArticleController extends Controller
                 'links' => [['Laporan Bisnis', 'features.show', 'laporan'], ['Panduan membaca laporan penjualan', 'guides.show', 'membaca-laporan-penjualan']],
             ],
         ];
+
+        if (! $includeGenerated) {
+            return $curated;
+        }
+
+        try {
+            if (! Schema::hasTable('seo_articles')) {
+                return $curated;
+            }
+        } catch (\Throwable) {
+            // Halaman artikel kurasi tetap tersedia saat DB sedang maintenance/belum siap.
+            return $curated;
+        }
+
+        $generated = SeoArticle::query()->where('status', 'published')->where('published_at', '<=', now())
+            ->latest('published_at')->get()->mapWithKeys(fn (SeoArticle $article) => [$article->slug => [
+                'title' => $article->title,
+                'description' => $article->description,
+                'keyword' => $article->keyword,
+                'category' => $article->category,
+                'image' => $article->image,
+                'minutes' => $article->minutes,
+                'published' => $article->published_at->toDateString(),
+                'intro' => $article->intro,
+                'sections' => $article->sections,
+                'faq' => $article->faq,
+                'links' => $article->links ?? [],
+                'sources' => $article->research_sources,
+                'author' => 'Watik · Tim Yoka POS',
+            ]])->all();
+
+        return $generated + $curated;
     }
 }

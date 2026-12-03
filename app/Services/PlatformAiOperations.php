@@ -31,6 +31,7 @@ class PlatformAiOperations
         'accounting' => ['Nanda', 'Accounting', 'Merekonsiliasi pendapatan, biaya, dan kelengkapan pencatatan.', 'auto_internal'],
         'cs' => ['Adit', 'Customer Service', 'Menjawab, menindaklanjuti, dan mengeskalasi percakapan pelanggan.', 'approval'],
         'sales' => ['Yosef', 'Sales Development', 'Menilai prospek, menyiapkan pendekatan personal, dan menjaga pipeline.', 'approval'],
+        'seo' => ['Watik', 'SEO Content Strategist', 'Meriset keyword, menulis artikel mendalam, membuat gambar relevan, dan menerbitkan dua artikel organik per hari.', 'auto_internal'],
     ];
 
     public const PROFILES = [
@@ -41,6 +42,7 @@ class PlatformAiOperations
         'accounting' => ['title' => 'Accounting', 'initials' => 'NA', 'avatar' => 'images/ai-team/nanda.jpg', 'accent' => 'teal', 'voice' => 'Nanda, rekan pembukuan yang teliti, rapi, tidak menghakimi, dan langsung menunjukkan data mana yang perlu dibereskan', 'prompts' => ['Apa data yang belum lengkap?', 'Perlu rekonsiliasi apa?', 'Ringkas pencatatan bulan ini']],
         'cs' => ['title' => 'Customer Service', 'initials' => 'AD', 'avatar' => 'images/ai-team/adit.jpg', 'accent' => 'rose', 'voice' => 'Adit, rekan customer service yang hangat, sabar, peka pada nada pelanggan, tetapi tegas saat perlu eskalasi', 'prompts' => ['Ada tiket yang mendesak?', 'Buat draf balasan pelanggan', 'Apa yang perlu dieskalasi?']],
         'sales' => ['title' => 'Sales Development', 'initials' => 'YO', 'avatar' => 'images/ai-team/yosef.jpg', 'accent' => 'violet', 'voice' => 'Yosef, rekan sales yang aktif dan percaya diri tanpa memaksa, fokus pada kebutuhan prospek dan langkah follow-up berikutnya', 'prompts' => ['Lead mana harus dihubungi?', 'Buat pendekatan untuk lead terbaik', 'Bagaimana kondisi pipeline?']],
+        'seo' => ['title' => 'SEO Content Strategist', 'initials' => 'WA', 'avatar' => 'images/ai-team/watik.webp', 'accent' => 'lime', 'voice' => 'Watik, editor SEO yang teliti, kritis pada sumber, kuat dalam search intent, dan menulis seperti praktisi UMKM Indonesia', 'prompts' => ['Keyword apa yang sedang kamu incar?', 'Artikel apa yang terbit hari ini?', 'Tunjukkan sumber riset terbarumu']],
     ];
 
     public function ensureAgents(): void
@@ -52,7 +54,7 @@ class PlatformAiOperations
                 'mission' => $mission,
                 'autonomy' => $autonomy,
                 'permissions' => $this->permissions($key),
-                'settings' => ['frequency' => $key === 'chief' ? 'daily' : 'weekly'],
+                'settings' => ['frequency' => $key === 'seo' ? 'twice_daily' : ($key === 'chief' ? 'daily' : 'weekly')],
                 'next_run_at' => now(),
             ]);
             $agent->fill(compact('name', 'department', 'mission', 'autonomy'));
@@ -171,6 +173,7 @@ class PlatformAiOperations
             'accounting' => 'Oke Bos, aku cek dari catatan yang sudah masuk.',
             'cs' => 'Oke Bos, aku lihat dulu kondisi tiket dan trial.',
             'sales' => 'Oke Bos, aku lihat dulu pipeline-nya.',
+            'seo' => 'Oke Bos, aku cek intent pencarian, celah keyword, dan artikel yang sudah terbit dulu.',
             default => 'Oke Bos, aku jawab dari data yang ada dulu.',
         };
         if ($attachments) {
@@ -368,6 +371,7 @@ Temuan terakhirku: {$latest['summary']}";
             'accounting' => $this->accounting(),
             'cs' => $this->cs(),
             'sales' => $this->sales(),
+            'seo' => $this->seo(),
             default => ['Analisis belum tersedia', 'Periksa konfigurasi agen.', 'low', false, []],
         };
 
@@ -447,6 +451,7 @@ Temuan terakhirku: {$latest['summary']}";
             'accounting' => 'Bos, ada catatan yang perlu dirapikan.',
             'cs' => 'Bos, ada kabar dari sisi pelanggan.',
             'sales' => 'Bos, aku sudah lihat pipeline kita.',
+            'seo' => 'Bos, aku sudah cek peluang pencarian organik kita.',
             default => 'Bos, ada yang perlu kita bahas.',
         };
         $message = "{$opening}
@@ -533,6 +538,14 @@ Kalau mau, kita bedah bareng sekarang.';
         return ["Pipeline berisi {$leads->count()} lead aktif; {$hot} memiliki skor minimal 70.", $hot ? 'Siapkan pendekatan personal untuk lead terkuat. Jangan mengirim pesan massal atau berulang.' : 'Tambahkan prospek dengan sumber dan alasan kecocokan; agen tidak akan melakukan scraping atau spam.', 'medium', true, ['action' => 'external_message', 'active' => $leads->count(), 'hot' => $hot]];
     }
 
+    private function seo(): array
+    {
+        $today = \App\Models\SeoArticle::whereDate('published_at', today())->count();
+        $total = \App\Models\SeoArticle::where('status', 'published')->count();
+
+        return ["Hari ini aku sudah menerbitkan {$today} dari batas 2 artikel; total artikel otomatis yang aktif {$total}.", 'Jaga kualitas sumber dan hindari keyword cannibalization sebelum menambah topik baru.', 'low', false, compact('today', 'total')];
+    }
+
     private function permissions(string $key): array
     {
         return match ($key) {
@@ -540,6 +553,7 @@ Kalau mau, kita bedah bareng sekarang.';
             'finance', 'accounting' => ['read_subscriptions', 'read_finance'],
             'cs' => ['read_tickets', 'draft_reply', 'read_subscriptions', 'draft_whatsapp'],
             'sales' => ['read_leads', 'draft_outreach'],
+            'seo' => ['research_web', 'read_articles', 'write_article', 'generate_article_image', 'publish_yoka_article'],
             default => ['read_platform_metrics', 'create_recommendation'],
         };
     }
