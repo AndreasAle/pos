@@ -103,6 +103,7 @@ class WatikWriter
                     'type' => 'json_schema', 'name' => 'watik_seo_article', 'strict' => true,
                     'schema' => $this->articleSchema(),
                 ]],
+                'max_output_tokens' => 12000,
                 'temperature' => 0.3,
             ])->throw()->json();
 
@@ -113,7 +114,9 @@ class WatikWriter
         }
         $decoded = is_string($text) ? json_decode(trim(Str::of($text)->replaceMatches('/^```json|```$/m', '')), true) : null;
         if (! is_array($decoded)) {
-            throw new RuntimeException('Watik menerima hasil riset yang tidak valid.');
+            $status = data_get($response, 'status', 'unknown');
+            $reason = data_get($response, 'incomplete_details.reason', 'unknown');
+            throw new RuntimeException("Watik menerima hasil riset yang tidak valid (status: {$status}, alasan: {$reason}).");
         }
         $decoded['links'] = [];
         $decoded['faq'] = collect($decoded['faq'] ?? [])->map(fn ($faq) => array_is_list($faq)
