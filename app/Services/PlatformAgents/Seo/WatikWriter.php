@@ -89,7 +89,7 @@ class WatikWriter
     {
         $existing = collect(\App\Http\Controllers\ArticleController::articles())->pluck('keyword')->join(', ');
         $response = Http::baseUrl(rtrim((string) config('services.yoka_ai.url'), '/'))
-            ->withToken(config('services.yoka_ai.key'))->timeout(120)->post('/responses', [
+            ->withToken(config('services.yoka_ai.key'))->timeout(120)->retry(3, 2000)->post('/responses', [
                 'model' => config('services.yoka_ai.deep_model') ?: config('services.yoka_ai.model'),
                 'tools' => [['type' => 'web_search', 'search_context_size' => 'high']],
                 'input' => [[
