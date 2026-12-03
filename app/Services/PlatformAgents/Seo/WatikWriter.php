@@ -97,7 +97,7 @@ class WatikWriter
                     'content' => [['type' => 'input_text', 'text' => 'Kamu Watik, SEO Content Strategist Yoka POS. Riset web secara nyata sebelum menulis. Pilih long-tail keyword Indonesia dengan search intent informasional/komersial yang relevan untuk pemilik cafe, restoran, toko, kasir, stok, HPP, QRIS, atau laporan usaha. Utamakan sumber primer, resmi, dan kredibel. Jangan membuat statistik, kutipan, fitur Yoka, harga, atau klaim hukum yang tidak ada di sumber. Tulis Bahasa Indonesia natural, tajam, praktis, bukan bahasa AI. Balas hanya JSON valid.']],
                 ], [
                     'role' => 'user',
-                    'content' => [['type' => 'input_text', 'text' => "Keyword yang sudah ada dan tidak boleh diulang: {$existing}. Buat satu artikel 1.200-1.800 kata. Ikuti schema JSON yang diberikan: sections minimal 5; tiap section berisi h, p, list, dan ol. FAQ minimal 3 objek question dan answer. Sources minimal 3 objek title, url, dan publisher; setiap URL wajib benar-benar berasal dari hasil web search dan memiliki citation. Image prompt harus menggambarkan situasi usaha Indonesia yang relevan, fotorealistis, tanpa teks/logo/watermark."]],
+                    'content' => [['type' => 'input_text', 'text' => "Keyword yang sudah ada dan tidak boleh diulang: {$existing}. Buat satu artikel mendalam 1.200-1.800 kata. Ikuti schema JSON yang diberikan: sections minimal 5; tiap section wajib berisi sedikitnya 3 paragraf substantif, h, list, dan ol. Jangan memadatkan pembahasan. FAQ minimal 3 objek question dan answer. Sources minimal 3 objek title, url, dan publisher; setiap URL wajib benar-benar berasal dari hasil web search dan memiliki citation. Image prompt harus menggambarkan situasi usaha Indonesia yang relevan, fotorealistis, tanpa teks/logo/watermark."]],
                 ]],
                 'text' => ['format' => [
                     'type' => 'json_schema', 'name' => 'watik_seo_article', 'strict' => true,
@@ -144,7 +144,7 @@ class WatikWriter
                     'required' => ['h', 'p', 'list', 'ol'],
                     'properties' => [
                         'h' => ['type' => 'string'],
-                        'p' => ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'string']],
+                        'p' => ['type' => 'array', 'minItems' => 3, 'items' => ['type' => 'string', 'minLength' => 400]],
                         'list' => ['type' => 'array', 'items' => ['type' => 'string']],
                         'ol' => ['type' => 'boolean'],
                     ],
