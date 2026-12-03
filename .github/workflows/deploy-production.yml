@@ -5,6 +5,12 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      publish_watik:
+        description: "Minta Watik menerbitkan satu artikel setelah deploy"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -66,6 +72,20 @@ jobs:
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --retry 3 --max-time 20 https://yokapos.com/up
+
+      - name: Publish one Watik article now
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_watik }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ssh \
+            -i "$HOME/.ssh/yoka_deploy_key" \
+            -p "$SSH_PORT" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            "$SSH_USER@$SSH_HOST" \
+            'cd /home/u598194357/yokapos_app && php artisan yoka:watik-publish'
 
       - name: Remove SSH material
         if: always()
