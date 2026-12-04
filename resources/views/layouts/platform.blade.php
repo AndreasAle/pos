@@ -108,6 +108,10 @@
                             <span class="min-w-0 flex-1"><span class="block font-bold">Ruang Kerja Tim AI</span><span class="block text-[11px] font-normal text-slate-500">Obrolan, tugas, dan persetujuan</span></span>
                             @if($platformAiUnread > 0)<span class="flex h-6 min-w-6 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[10px] font-black text-white">{{ $platformAiUnread > 99 ? '99+' : $platformAiUnread }}</span>@endif
                         </a>
+                        <a href="{{ route('platform.seo.index') }}" class="{{ $navBase }} {{ request()->routeIs('platform.seo.*') ? $navActive : $navIdle }}">
+                            <span class="{{ $iconBase }} {{ request()->routeIs('platform.seo.*') ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500 group-hover:bg-white' }}"><svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 19V9m5 10V5m6 14v-7m5 7V3M3 21h18"/></svg></span>
+                            <span><span class="block font-bold">SEO Google Watik</span><span class="block text-[11px] font-normal text-slate-500">Indeks, keyword, dan performa</span></span>
+                        </a>
                         <a href="{{ route('platform.prospects.index') }}" class="{{ $navBase }} {{ request()->routeIs('platform.prospects.*') ? $navActive : $navIdle }}">
                             <span class="{{ $iconBase }} {{ request()->routeIs('platform.prospects.*') ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500 group-hover:bg-white' }}"><svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8-3v6m-3-3h6"/></svg></span>
                             <span><span class="block font-bold">Calon Pelanggan</span><span class="block text-[11px] font-normal text-slate-500">Daftar kontak untuk Adit</span></span>

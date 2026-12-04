@@ -237,6 +237,8 @@ Route::prefix('platform')->name('platform.')->group(function () {
             Route::post('prospects-check', [\App\Http\Controllers\Platform\ProspectController::class, 'checkAll'])->middleware('throttle:10,1')->name('prospects.check');
             Route::post('prospects-draft', [\App\Http\Controllers\Platform\ProspectController::class, 'draftToday'])->middleware('throttle:10,1')->name('prospects.draft');
             Route::get('ai-team', [AiTeamController::class, 'index'])->name('ai-team.index');
+            Route::get('seo', [\App\Http\Controllers\Platform\SeoDashboardController::class, 'index'])->name('seo.index');
+            Route::post('seo/sync', [\App\Http\Controllers\Platform\SeoDashboardController::class, 'sync'])->middleware('throttle:3,10')->name('seo.sync');
             Route::post('ai-team/agents/{agent}/run', [AiTeamController::class, 'run'])->middleware('throttle:20,1')->name('ai-team.run');
             Route::post('ai-team/agents/{agent}/chat', [AiTeamController::class, 'chat'])->middleware('throttle:30,1')->name('ai-team.chat');
             Route::patch('ai-team/agents/{agent}/read', [AiTeamController::class, 'markRead'])->middleware('throttle:60,1')->name('ai-team.read');
