@@ -36,7 +36,7 @@ class GoogleSearchConsole
     {
         $site = rawurlencode($this->site());
         $sitemap = rawurlencode($this->sitemap());
-        $this->request()->put("https://www.googleapis.com/webmasters/v3/sites/{$site}/sitemaps/{$sitemap}")->throw();
+        $this->request()->send('PUT', "https://www.googleapis.com/webmasters/v3/sites/{$site}/sitemaps/{$sitemap}")->throw();
     }
 
     public function searchAnalytics(string $startDate, string $endDate, int $startRow = 0): array
