@@ -3,7 +3,8 @@
 namespace App\Jobs;
 
 use App\Models\PlatformAiAgent;
-use App\Services\PlatformAgents\Seo\WatikWriter;
+use App\Models\PlatformAiTask;
+use App\Services\PlatformAiOperations;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
@@ -18,9 +19,22 @@ class PublishWatikArticle implements ShouldQueue
 
     public function __construct(public string $slot) {}
 
-    public function handle(WatikWriter $writer): void
+    public function handle(PlatformAiOperations $operations): void
     {
-        $writer->publish($this->slot);
+        $agent = PlatformAiAgent::where('key', 'seo')->where('status', 'active')->first();
+        if (! $agent) {
+            return;
+        }
+        $slot = now('Asia/Jakarta')->format('Y-m-d').'-'.$this->slot;
+        $task = PlatformAiTask::firstOrCreate(['idempotency_key' => 'watik-'.$slot], [
+            'platform_ai_agent_id' => $agent->id,
+            'type' => 'seo_article',
+            'title' => 'Draf artikel SEO rutin · '.now('Asia/Jakarta')->format('d M Y H:i'),
+            'summary' => 'Riset peluang keyword terbaik yang belum pernah dibahas, tulis artikel mendalam, dan buat gambar relevan untuk direview Bos.',
+            'status' => 'approved', 'risk' => 'low', 'requires_approval' => true,
+            'payload' => ['slot' => $this->slot, 'stage' => 'drafting', 'scheduled' => true],
+        ]);
+        $operations->execute($task->id, $task->idempotency_key);
     }
 
     public function failed(Throwable $exception): void
@@ -31,8 +45,8 @@ class PublishWatikArticle implements ShouldQueue
         }
         $agent->tasks()->create([
             'type' => 'seo_article',
-            'title' => 'Artikel Watik gagal terbit · '.now('Asia/Jakarta')->format('d M Y H:i'),
-            'summary' => 'Riset, validasi sumber, penulisan, atau pembuatan gambar tidak lolos sehingga artikel tidak dipublikasikan.',
+            'title' => 'Draf artikel Watik gagal dibuat · '.now('Asia/Jakarta')->format('d M Y H:i'),
+            'summary' => 'Riset, validasi sumber, penulisan, atau pembuatan gambar tidak lolos sehingga tidak ada draf yang diajukan.',
             'recommendation' => 'Periksa koneksi dan log kegagalan, lalu jalankan ulang hanya setelah penyebabnya jelas.',
             'status' => 'rejected', 'risk' => 'medium', 'requires_approval' => false,
             'payload' => ['slot' => $this->slot],
@@ -40,7 +54,7 @@ class PublishWatikArticle implements ShouldQueue
         ]);
         $agent->messages()->create([
             'role' => 'assistant',
-            'content' => 'Bos, slot artikel kali ini tidak aku terbitkan karena riset, sumber, isi, atau gambarnya belum lolos pemeriksaan. Aku pilih tidak memaksakan artikel yang kualitasnya meragukan. Detail teknisnya sudah masuk ke papan kerja.',
+            'content' => 'Bos, draf slot kali ini belum berhasil kubuat karena riset, sumber, isi, atau gambarnya belum lolos pemeriksaan. Detail teknisnya sudah masuk ke papan kerja.',
             'meta' => ['mode' => 'internal', 'proactive' => true, 'failed' => true],
         ]);
     }

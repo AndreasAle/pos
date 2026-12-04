@@ -2,24 +2,26 @@
 
 namespace App\Console\Commands;
 
-use App\Services\PlatformAgents\Seo\WatikWriter;
+use App\Jobs\PublishWatikArticle;
+use App\Models\PlatformAiTask;
 use Illuminate\Console\Command;
 
 class PublishWatikNow extends Command
 {
     protected $signature = 'yoka:watik-publish {--slot= : Kunci slot idempoten}';
-    protected $description = 'Minta Watik meriset dan menerbitkan satu artikel sekarang';
+    protected $description = 'Minta Watik meriset dan menyiapkan satu draf artikel untuk direview';
 
-    public function handle(WatikWriter $writer): int
+    public function handle(): int
     {
         $slot = (string) ($this->option('slot') ?: 'manual-'.now('Asia/Jakarta')->format('His'));
-        $article = $writer->publish($slot);
-        if (! $article) {
-            $this->warn('Tidak ada artikel terbit: Watik nonaktif, slot sudah dipakai, atau batas dua artikel hari ini sudah tercapai.');
+        PublishWatikArticle::dispatchSync($slot);
+        $task = PlatformAiTask::where('idempotency_key', 'watik-'.now('Asia/Jakarta')->format('Y-m-d').'-'.$slot)->first();
+        if (! $task) {
+            $this->warn('Draf tidak dibuat karena Watik sedang nonaktif.');
             return self::SUCCESS;
         }
 
-        $this->info('WATIK_PUBLISHED '.route('articles.show', $article->slug));
+        $this->info('WATIK_DRAFT_TASK '.$task->id);
         return self::SUCCESS;
     }
 }

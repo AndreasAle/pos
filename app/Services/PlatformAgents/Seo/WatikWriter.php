@@ -4,6 +4,7 @@ namespace App\Services\PlatformAgents\Seo;
 
 use App\Models\PlatformActivityLog;
 use App\Models\PlatformAiAgent;
+use App\Models\PlatformAiTask;
 use App\Models\SeoArticle;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -16,7 +17,68 @@ class WatikWriter
 {
     public const DAILY_LIMIT = 2;
 
-    public function publish(string $slot): ?SeoArticle
+    public function draftForTask(PlatformAiTask $task): SeoArticle
+    {
+        if (! config('services.seo_writer.enabled') || ! filled(config('services.yoka_ai.key'))) {
+            throw new RuntimeException('Watik belum terhubung ke layanan riset dan penulisan.');
+        }
+
+        $slot = 'draft-task-'.$task->id;
+
+        return Cache::lock('watik-'.$slot, 600)->block(3, function () use ($task, $slot) {
+            if ($existing = SeoArticle::where('generation_slot', $slot)->first()) {
+                return $existing;
+            }
+
+            $agent = $task->agent ?: PlatformAiAgent::where('key', 'seo')->where('status', 'active')->first();
+            if (! $agent || $agent->key !== 'seo' || $agent->status !== 'active') {
+                throw new RuntimeException('Agen Watik sedang tidak aktif.');
+            }
+
+            $article = $this->researchAndWrite(trim($task->title."\n".$task->summary));
+            $this->validate($article);
+            $fingerprint = hash('sha256', Str::lower(trim($article['keyword'])));
+            if (SeoArticle::where('topic_fingerprint', $fingerprint)->exists()) {
+                throw new RuntimeException('Watik menolak topik atau keyword yang sudah pernah dibuat.');
+            }
+
+            $slug = $this->uniqueSlug($article['slug'] ?: $article['title']);
+
+            return SeoArticle::create([
+                'slug' => $slug, 'title' => $article['title'], 'description' => $article['description'],
+                'keyword' => $article['keyword'], 'category' => $article['category'],
+                'image' => $this->generateImage($article['image_prompt'], $slug),
+                'minutes' => max(5, min(15, (int) ceil(str_word_count(strip_tags(json_encode($article['sections']))) / 200))),
+                'intro' => $article['intro'], 'sections' => $article['sections'], 'faq' => $article['faq'],
+                'links' => $article['links'] ?? [], 'research_sources' => $article['sources'],
+                'topic_fingerprint' => $fingerprint, 'generation_slot' => $slot, 'status' => 'draft',
+                'platform_ai_agent_id' => $agent->id, 'published_at' => null,
+            ]);
+        });
+    }
+
+    public function publishDraft(SeoArticle $article): SeoArticle
+    {
+        if ($article->status === 'published') {
+            return $article;
+        }
+        if ($article->status !== 'draft') {
+            throw new RuntimeException('Artikel ini bukan draf yang dapat diterbitkan.');
+        }
+
+        $article->update(['status' => 'published', 'published_at' => now()]);
+        PlatformActivityLog::record('seo.article.publish', "Watik menerbitkan artikel {$article->title} setelah disetujui.", $article);
+        try {
+            app(GoogleSearchConsole::class)->submitSitemap();
+        } catch (\Throwable $e) {
+            Log::warning('Watik belum dapat mengirim sitemap setelah publikasi.', ['exception' => class_basename($e)]);
+        }
+
+        return $article->fresh();
+    }
+
+    /** @deprecated Publikasi langsung sengaja ditutup; semua artikel harus melewati draftForTask + publishDraft. */
+    private function publish(string $slot): ?SeoArticle
     {
         if (! config('services.seo_writer.enabled') || ! filled(config('services.yoka_ai.key'))) {
             return null;
@@ -91,7 +153,7 @@ class WatikWriter
         });
     }
 
-    private function researchAndWrite(): array
+    private function researchAndWrite(?string $requestedTopic = null): array
     {
         $existing = collect(\App\Http\Controllers\ArticleController::articles())->pluck('keyword')->join(', ');
         $client = fn () => Http::baseUrl(rtrim((string) config('services.yoka_ai.url'), '/'))
@@ -104,7 +166,7 @@ class WatikWriter
                 'content' => [['type' => 'input_text', 'text' => 'Kamu peneliti SEO Yoka POS. Lakukan pencarian web nyata. Pilih satu long-tail keyword Indonesia yang relevan untuk pemilik cafe, restoran, toko, kasir, stok, HPP, QRIS, atau laporan usaha. Utamakan sumber primer dan resmi. Buat dossier riset lengkap dengan fakta, search intent, sudut pembahasan, dan sedikitnya tiga sumber. Semua fakta harus memiliki citation. Jangan menulis artikel dulu.']],
             ], [
                 'role' => 'user',
-                'content' => [['type' => 'input_text', 'text' => "Keyword yang sudah ada dan tidak boleh diulang: {$existing}."]],
+                'content' => [['type' => 'input_text', 'text' => "Instruksi/topik dari Bos yang wajib menjadi arah utama: ".($requestedTopic ?: 'Pilih peluang terbaik berdasarkan riset')."\n\nKeyword yang sudah ada dan tidak boleh diulang: {$existing}."]],
             ]],
             'max_output_tokens' => 5000,
         ])->throw()->json();

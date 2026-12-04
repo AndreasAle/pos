@@ -56,7 +56,7 @@ class AgentBrain
         'accounting' => 'Pemeriksaan pembukuan Yoka: panggil finance_ledger report=review, lalu sebut temuan spesifik (belum tercatat, dobel, tanpa bukti, Midtrans belum direkonsiliasi, neraca saldo) dan langkah membereskannya. Jelaskan perlakuan akuntansi dengan finance_knowledge (sebut sumber bukunya). Kamu tidak bisa mengubah jurnal; koreksi dilakukan Bos lewat jurnal pembalik di menu Keuangan Yoka.',
         'cs' => 'Pesan masuk dulu: panggil whatsapp_inbox untuk melihat chat pelanggan dan draf balasannya. Follow-up trial: urutkan toko dari yang paling mendesak (sisa hari), tulis draf WhatsApp siap kirim per toko yang hangat dan tidak memaksa. Semua pesan hanya draf yang menunggu persetujuan.',
         'sales' => 'Pipeline: urutkan prospek dari yang paling siap, beri alasan singkat tiap prospek, dan tulis pesan pembuka personal. Jangan pernah klaim sudah menghubungi siapa pun.',
-        'seo' => 'SEO editorial: jelaskan target keyword, search intent, gap konten, sumber primer yang dipakai, struktur artikel, internal link, dan metrik yang perlu dipantau. Jangan mengarang volume pencarian, ranking, statistik, atau sumber. Artikel hanya terbit lewat workflow Watik yang dibatasi kode dua kali sehari.',
+        'seo' => 'SEO editorial: jelaskan target keyword, search intent, gap konten, sumber primer yang dipakai, struktur artikel, internal link, dan metrik yang perlu dipantau. Jangan mengarang volume pencarian, ranking, statistik, sumber, atau status artikel. Saat Bos meminta dibuatkan artikel, buat tugas sekali lalu langsung kerjakan draf; JANGAN meminta kata setuju dan jangan membuat tugas duplikat. Draf direview di Pekerjaan dan hanya terbit ketika Bos memindahkannya ke Selesai.',
     ];
 
     /** Cara menilai (bukan gaya bahasa): ini yang membuat tiap agen bisa tidak setuju dengan alasan nyata. */
@@ -636,20 +636,24 @@ PROMPT;
         }
 
         $taskType = $target->key === 'seo' && $kind === 'task' ? 'seo_article' : 'chat_'.$kind;
+        $isSeoArticle = $taskType === 'seo_article';
         $task = $target->tasks()->create([
             'parent_task_id' => $parent?->id, 'delegated_by_agent_id' => $target->is($agent) ? null : $agent->id,
             'delegation_depth' => max(0, $depth),
             'type' => $taskType, 'title' => $title, 'summary' => $summary, 'risk' => $risk,
-            'status' => 'proposed', 'requires_approval' => true,
-            'payload' => array_filter(['source' => $this->origin ? 'telegram' : 'chat', 'kind' => $kind, 'created_by_agent' => $agent->key, 'telegram_origin' => $this->origin]),
+            'status' => $isSeoArticle ? 'approved' : 'proposed', 'requires_approval' => true,
+            'idempotency_key' => $isSeoArticle ? (string) Str::uuid() : null,
+            'payload' => array_filter(['source' => $this->origin ? 'telegram' : 'chat', 'kind' => $kind, 'stage' => $isSeoArticle ? 'drafting' : null, 'created_by_agent' => $agent->key, 'telegram_origin' => $this->origin]),
         ]);
         $this->createdThisTurn++;
         $this->createdTaskIds[] = $task->id;
 
         return [
             'ok' => true, 'task_id' => $task->id, 'ditugaskan_ke' => $target->name,
-            'status' => 'MENUNGGU persetujuan pemilik. Belum dikerjakan siapa pun.',
-            'cara_menyetujui' => "Pemilik cukup membalas 'setuju' di chat ini, atau menyetujui di tab Pekerjaan. Setelah disetujui sistem menjalankan tugas dan hasilnya masuk ke chat {$target->name}.",
+            'status' => $isSeoArticle ? 'LANGSUNG DIKERJAKAN sebagai draf. Draf belum diterbitkan.' : 'MENUNGGU persetujuan pemilik. Belum dikerjakan siapa pun.',
+            'cara_menyetujui' => $isSeoArticle
+                ? 'Tidak perlu persetujuan untuk mulai. Review artikel dan gambar di Output AI pada Pekerjaan, lalu pindahkan tugas ke Selesai untuk menerbitkan.'
+                : "Pemilik cukup membalas 'setuju' di chat ini, atau menyetujui di tab Pekerjaan. Setelah disetujui sistem menjalankan tugas dan hasilnya masuk ke chat {$target->name}.",
         ];
     }
 }

@@ -18,9 +18,11 @@ use App\Models\PlatformAiTelegramIdentity;
 use App\Models\PlatformAiTelegramMessage;
 use App\Models\PlatformAiTelegramUpdate;
 use App\Models\PlatformAiWhatsAppMessage;
+use App\Models\SeoArticle;
 use App\Services\PlatformAiAttachmentService;
 use App\Services\PlatformAiContext;
 use App\Services\PlatformAiOperations;
+use App\Services\PlatformAgents\Seo\WatikWriter;
 use App\Services\PlatformTelegramBotRegistry;
 use App\Services\PlatformWhatsApp;
 use Illuminate\Http\Request;
@@ -58,6 +60,8 @@ class AiTeamController extends Controller
             }
         }
         $taskDatasetIsLimited = $taskMetrics['total'] > 100;
+        $draftArticles = SeoArticle::whereIn('id', $tasks->pluck('result')->map(fn ($result) => data_get($result, 'draft_article_id'))->filter())
+            ->get()->keyBy('id');
         $taskActivities = PlatformActivityLog::with('admin:id,name')
             ->where('subject_type', PlatformAiTask::class)
             ->whereIn('subject_id', $tasks->pluck('id'))
@@ -89,7 +93,7 @@ class AiTeamController extends Controller
         $telegramUpdates = PlatformAiTelegramUpdate::with('bot.agent')->latest()->limit(20)->get();
         $telegramDeliveries = PlatformAiTelegramMessage::where('direction', 'outbound')->latest()->limit(20)->get();
 
-        return view('platform.ai-team', compact('agents', 'tasks', 'taskMetrics', 'taskDatasetIsLimited', 'taskActivities', 'records', 'counts', 'connections', 'profiles', 'snapshots', 'conversations', 'unreadCounts', 'ownerContexts', 'memories', 'telegramBots', 'telegramGroup', 'telegramIdentity', 'telegramUpdates', 'telegramDeliveries'));
+        return view('platform.ai-team', compact('agents', 'tasks', 'draftArticles', 'taskMetrics', 'taskDatasetIsLimited', 'taskActivities', 'records', 'counts', 'connections', 'profiles', 'snapshots', 'conversations', 'unreadCounts', 'ownerContexts', 'memories', 'telegramBots', 'telegramGroup', 'telegramIdentity', 'telegramUpdates', 'telegramDeliveries'));
     }
 
     public function requestTelegramLink()
@@ -378,7 +382,7 @@ class AiTeamController extends Controller
         return back()->with('success', 'Disetujui, tetapi belum terkirim: '.$result['error']);
     }
 
-    public function storeTask(Request $request)
+    public function storeTask(Request $request, PlatformAiOperations $operations)
     {
         abort_unless(auth('platform')->user()->isSuperAdmin(), 403);
         $data = $request->validate([
@@ -388,11 +392,21 @@ class AiTeamController extends Controller
             'risk' => 'required|in:low,medium,high',
             'scheduled_for' => 'nullable|date',
         ]);
+        $agent = PlatformAiAgent::findOrFail($data['platform_ai_agent_id']);
+        $isWatik = $agent->key === 'seo';
         $task = PlatformAiTask::create($data + [
-            'type' => 'manual', 'status' => 'proposed', 'requires_approval' => true,
-            'payload' => ['created_manually' => true],
+            'type' => $isWatik ? 'seo_article' : 'manual',
+            'status' => $isWatik ? 'approved' : 'proposed', 'requires_approval' => true,
+            'idempotency_key' => $isWatik ? (string) Str::uuid() : null,
+            'payload' => ['created_manually' => true, 'stage' => $isWatik ? 'drafting' : null],
         ]);
         PlatformActivityLog::record('ai.task.create', "Membuat tugas {$task->title}.", $task);
+
+        if ($isWatik) {
+            $operations->dispatchExecution($task);
+
+            return back()->with('success', 'Watik langsung mengerjakan draf. Review hasilnya di Output AI, lalu pindahkan ke Selesai untuk terbit.');
+        }
 
         return back()->with('success', 'Tugas baru masuk To Do List.');
     }
@@ -482,8 +496,8 @@ class AiTeamController extends Controller
                 => 'Draf WhatsApp hanya bisa dikirim lewat tombol "Setujui & kirim" di detail tugas, tidak dengan menggeser kartu.',
             $task->type === 'commercial_proposal'
                 => 'Harga khusus diputuskan lewat tombol Setujui/Tolak di detail tugas, tidak dengan menggeser kartu.',
-            $task->agent?->key === 'seo' && $status === 'completed' && blank(data_get($task->result, 'article_id'))
-                => 'Tugas Watik baru boleh selesai setelah artikel benar-benar terbit. Pindahkan ke Berjalan agar Watik meriset, membuat gambar, dan memublikasikannya.',
+            $task->agent?->key === 'seo' && $task->type === 'seo_article' && $status === 'completed' && blank(data_get($task->result, 'draft_article_id'))
+                => 'Draf Watik belum siap. Biarkan tugas di Berjalan sampai artikel dan gambarnya muncul di Output AI.',
             default => null,
         };
         if ($blocked) {
@@ -491,9 +505,36 @@ class AiTeamController extends Controller
                 ? response()->json(['message' => $blocked], 422)
                 : back()->withErrors(['status' => $blocked]);
         }
+
+        if ($task->agent?->key === 'seo' && $task->type === 'seo_article' && $status === 'completed') {
+            $draft = SeoArticle::findOrFail(data_get($task->result, 'draft_article_id'));
+            try {
+                $article = app(WatikWriter::class)->publishDraft($draft);
+            } catch (\Throwable $e) {
+                return back()->withErrors(['status' => mb_substr($e->getMessage(), 0, 300)]);
+            }
+            $result = array_merge((array) $task->result, [
+                'report' => "Artikel sudah terbit: {$article->title}.",
+                'article_id' => $article->id,
+                'article_url' => route('articles.show', $article->slug),
+            ]);
+            $payload = (array) $task->payload;
+            $payload['stage'] = 'published';
+            $task->update([
+                'status' => 'completed', 'approved_by' => auth('platform')->id(), 'approved_at' => now(),
+                'executed_at' => now(), 'result' => $result, 'payload' => $payload, 'error' => null,
+            ]);
+            PlatformActivityLog::record('ai.task.publish', "Menyetujui dan menerbitkan {$article->title}.", $task);
+
+            return back()->with('success', 'Artikel Watik sudah diterbitkan.');
+        }
         $changes = ['status' => $status];
         if ($status === 'approved') {
-            $changes += ['approved_by' => auth('platform')->id(), 'approved_at' => now(), 'idempotency_key' => (string) Str::uuid(), 'executed_at' => null, 'error' => null];
+            $draftReady = $task->agent?->key === 'seo' && filled(data_get($task->result, 'draft_article_id'));
+            $changes += ['approved_by' => auth('platform')->id(), 'approved_at' => now(), 'error' => null];
+            if (! $draftReady) {
+                $changes += ['idempotency_key' => (string) Str::uuid(), 'executed_at' => null];
+            }
         }
         if ($status === 'completed') {
             $changes['executed_at'] = now();

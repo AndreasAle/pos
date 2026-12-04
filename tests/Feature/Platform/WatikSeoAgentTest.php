@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Platform;
 
+use App\Models\PlatformAiAgent;
+use App\Models\PlatformAiTask;
 use App\Models\SeoArticle;
 use App\Services\PlatformAgents\Seo\WatikWriter;
 use App\Services\PlatformAiOperations;
@@ -42,7 +44,7 @@ class WatikSeoAgentTest extends TestCase
             $table->id(); $table->string('slug')->unique(); $table->string('title'); $table->text('description'); $table->string('keyword'); $table->string('category');
             $table->string('image'); $table->unsignedTinyInteger('minutes'); $table->text('intro'); $table->json('sections'); $table->json('faq'); $table->json('links')->nullable();
             $table->json('research_sources'); $table->string('topic_fingerprint')->unique(); $table->string('generation_slot')->unique(); $table->string('status');
-            $table->unsignedBigInteger('platform_ai_agent_id')->nullable(); $table->timestamp('published_at'); $table->timestamps();
+            $table->unsignedBigInteger('platform_ai_agent_id')->nullable(); $table->timestamp('published_at')->nullable(); $table->timestamps();
         });
     }
 
@@ -56,7 +58,7 @@ class WatikSeoAgentTest extends TestCase
         $this->assertSame('SEO Content Strategist', PlatformAiOperations::PROFILES['seo']['title']);
     }
 
-    public function test_watik_researches_generates_image_and_publishes_only_once_per_slot(): void
+    public function test_watik_creates_reviewable_draft_and_only_publishes_after_approval(): void
     {
         Storage::fake('public');
         config(['services.yoka_ai.key' => 'test', 'services.seo_writer.enabled' => true]);
@@ -86,13 +88,24 @@ class WatikSeoAgentTest extends TestCase
             ->push(['output_text' => json_encode($article, JSON_UNESCAPED_UNICODE), 'output' => [['content' => [['type' => 'output_text', 'text' => json_encode($article), 'annotations' => []]]]]], 200)
             ->push(['data' => [['b64_json' => base64_encode('fake-webp')]]], 200);
 
-        $first = app(WatikWriter::class)->publish('08:00');
-        $second = app(WatikWriter::class)->publish('08:00');
+        $agent = PlatformAiAgent::where('key', 'seo')->firstOrFail();
+        $task = PlatformAiTask::create([
+            'platform_ai_agent_id' => $agent->id, 'type' => 'seo_article',
+            'title' => 'Buat artikel SOP kasir cafe', 'summary' => 'Buat artikel lengkap dan gambar yang relevan.',
+            'status' => 'approved', 'risk' => 'low', 'requires_approval' => true, 'payload' => [],
+        ]);
+        $first = app(WatikWriter::class)->draftForTask($task);
+        $second = app(WatikWriter::class)->draftForTask($task);
 
         $this->assertNotNull($first);
-        $this->assertNull($second);
+        $this->assertTrue($first->is($second));
+        $this->assertSame('draft', $first->status);
+        $this->assertNull($first->published_at);
         $this->assertSame(1, SeoArticle::count());
         Storage::disk('public')->assertExists('articles/watik/cara-membuat-sop-kasir-cafe.webp');
+        $this->get('/artikel/cara-membuat-sop-kasir-cafe')->assertNotFound();
+
+        app(WatikWriter::class)->publishDraft($first);
         $this->get('/artikel/cara-membuat-sop-kasir-cafe')->assertOk()->assertSee('Sumber riset')->assertSee('Watik');
         Http::assertSentCount(3);
     }
