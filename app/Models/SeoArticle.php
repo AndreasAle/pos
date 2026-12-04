@@ -23,4 +23,14 @@ class SeoArticle extends Model
     {
         return $this->belongsTo(PlatformAiAgent::class, 'platform_ai_agent_id');
     }
+
+    public function searchMetrics()
+    {
+        return $this->hasMany(SeoSearchMetric::class);
+    }
+
+    public function urlInspections()
+    {
+        return $this->hasMany(SeoUrlInspection::class);
+    }
 }

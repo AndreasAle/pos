@@ -2,6 +2,7 @@
 
 use App\Jobs\RunIntelligenceAgent;
 use App\Jobs\PublishWatikArticle;
+use App\Jobs\SyncWatikSearchConsole;
 use App\Jobs\SendDailySummary;
 use App\Jobs\SendLowStockAlert;
 use App\Jobs\SendShiftUnclosedAlert;
@@ -91,6 +92,10 @@ Schedule::call(function () {
     app(PlatformAiOperations::class)->ensureAgents();
     PublishWatikArticle::dispatch(now('Asia/Jakarta')->format('H:i'));
 })->twiceDaily(8, 16)->timezone('Asia/Jakarta')->name('watik-seo-publish')->withoutOverlapping();
+
+// Watik membaca performa Google, mengirim sitemap, dan memeriksa indeks setiap hari.
+Schedule::job(new SyncWatikSearchConsole)
+    ->dailyAt('03:30')->timezone('Asia/Jakarta')->name('watik-search-console')->withoutOverlapping();
 
 Schedule::call(fn () => app(PlatformAiEvents::class)->detect())->everyFifteenMinutes()->name('platform-ai-events')->withoutOverlapping();
 

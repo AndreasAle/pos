@@ -7,6 +7,7 @@ use App\Models\PlatformAiAgent;
 use App\Models\SeoArticle;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -80,6 +81,11 @@ class WatikWriter
             ]);
             $agent->update(['last_run_at' => now(), 'next_run_at' => now()->addHours(12)]);
             PlatformActivityLog::record('seo.article.publish', "Watik menerbitkan artikel {$published->title}.", $published);
+            try {
+                app(GoogleSearchConsole::class)->submitSitemap();
+            } catch (\Throwable $e) {
+                Log::warning('Watik belum dapat mengirim sitemap setelah publikasi.', ['exception' => class_basename($e)]);
+            }
 
             return $published;
         });

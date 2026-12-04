@@ -77,6 +77,13 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI', rtrim(env('APP_URL', 'http://localhost'), '/').'/auth/google/callback'),
     ],
 
+    'google_search_console' => [
+        'enabled' => env('GOOGLE_SEARCH_CONSOLE_ENABLED', true),
+        'site' => env('GOOGLE_SEARCH_CONSOLE_SITE', 'sc-domain:yokapos.com'),
+        'sitemap' => env('GOOGLE_SEARCH_CONSOLE_SITEMAP', 'https://yokapos.com/sitemap.xml'),
+        'credentials' => env('GOOGLE_SEARCH_CONSOLE_CREDENTIALS', storage_path('app/private/google/search-console.json')),
+    ],
+
     // Kredensial tim AI hanya disimpan di environment server.
     'meta_marketing' => [
         'access_token' => env('META_MARKETING_ACCESS_TOKEN'),
