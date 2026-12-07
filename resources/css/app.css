@@ -108,6 +108,17 @@ main div:has(> table) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .y-report .tabular-nums, .y-report td.text-right, .y-report th.text-right { font-variant-numeric: tabular-nums; }
 .y-report input:not([type=checkbox]):not([type=radio]), .y-report select, .y-report textarea {
     border: 1px solid #E5E7EB; border-radius: .5rem; background: #fff; color: #0B1B3F; font-size: 14px; }
+.y-report input:not([type=checkbox]):not([type=radio]) { padding-inline: .875rem; }
+.y-report textarea { padding: .625rem .875rem; }
+.y-report select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 0 2.75rem 0 .875rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m6 8 4 4 4-4' stroke='%23475569' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-position: right .875rem center;
+    background-repeat: no-repeat;
+    background-size: 1.25rem 1.25rem;
+}
 .y-report input:not([type=checkbox]):not([type=radio]):focus, .y-report select:focus, .y-report textarea:focus {
     outline: none; border-color: #16A34A; box-shadow: 0 0 0 3px rgb(22 163 74 / .18); }
 .y-report input[type=checkbox] { accent-color: #16A34A; }
