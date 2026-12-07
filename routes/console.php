@@ -86,12 +86,11 @@ Schedule::call(function () {
 // Pengingat proaktif: agen menyapa lewat chat bila ada keputusan yang menggantung lebih dari sehari.
 Schedule::call(fn () => app(PlatformAiOperations::class)->nudges())->hourly()->name('platform-ai-nudges')->withoutOverlapping();
 
-// Watik: riset web, tulis artikel, buat gambar relevan, lalu terbitkan maksimal dua kali sehari.
-// Job dan service sama-sama idempoten per slot agar cron berulang tidak menggandakan artikel.
+// Watik: satu draf artikel per hari untuk direview. Job idempoten per slot; gagal tidak diulang otomatis.
 Schedule::call(function () {
     app(PlatformAiOperations::class)->ensureAgents();
-    PublishWatikArticle::dispatch(now('Asia/Jakarta')->format('H:i'));
-})->twiceDaily(8, 16)->timezone('Asia/Jakarta')->name('watik-seo-publish')->withoutOverlapping();
+    PublishWatikArticle::dispatch('08:00');
+})->dailyAt('08:00')->timezone('Asia/Jakarta')->name('watik-seo-publish')->withoutOverlapping();
 
 // Watik membaca performa Google, mengirim sitemap, dan memeriksa indeks setiap hari.
 Schedule::job(new SyncWatikSearchConsole)

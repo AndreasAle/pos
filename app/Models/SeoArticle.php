@@ -11,6 +11,7 @@ class SeoArticle extends Model
     protected function casts(): array
     {
         return [
+            'image_credit' => 'array',
             'sections' => 'array',
             'faq' => 'array',
             'links' => 'array',

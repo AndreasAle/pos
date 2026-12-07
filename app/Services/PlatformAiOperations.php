@@ -32,7 +32,7 @@ class PlatformAiOperations
         'accounting' => ['Nanda', 'Accounting', 'Merekonsiliasi pendapatan, biaya, dan kelengkapan pencatatan.', 'auto_internal'],
         'cs' => ['Adit', 'Customer Service', 'Menjawab, menindaklanjuti, dan mengeskalasi percakapan pelanggan.', 'approval'],
         'sales' => ['Yosef', 'Sales Development', 'Menilai prospek, menyiapkan pendekatan personal, dan menjaga pipeline.', 'approval'],
-        'seo' => ['Watik', 'SEO Content Strategist', 'Meriset keyword, menulis artikel mendalam, membuat gambar relevan, dan menerbitkan dua artikel organik per hari.', 'auto_internal'],
+        'seo' => ['Watik', 'SEO Content Strategist', 'Meriset keyword, menulis artikel mendalam, memilih foto relevan, dan menyiapkan satu draf per hari untuk direview Bos.', 'auto_internal'],
     ];
 
     public const PROFILES = [
@@ -55,7 +55,7 @@ class PlatformAiOperations
                 'mission' => $mission,
                 'autonomy' => $autonomy,
                 'permissions' => $this->permissions($key),
-                'settings' => ['frequency' => $key === 'seo' ? 'twice_daily' : ($key === 'chief' ? 'daily' : 'weekly')],
+                'settings' => ['frequency' => in_array($key, ['seo', 'chief'], true) ? 'daily' : 'weekly'],
                 'next_run_at' => now(),
             ]);
             $agent->fill(compact('name', 'department', 'mission', 'autonomy'));
@@ -90,10 +90,7 @@ class PlatformAiOperations
             ];
         }
 
-        $budgetKey = 'platform-ai-chat:'.now()->format('Y-m-d');
-        $requestCount = Cache::increment($budgetKey);
-        Cache::put($budgetKey, $requestCount, now()->endOfDay());
-        if ($requestCount > (int) config('services.yoka_ai.daily_request_budget', 250)) {
+        if (! PlatformAiBudget::take('chat', (int) config('services.yoka_ai.daily_request_budget', 250))) {
             return [
                 'content' => "Jatah analisis AI hari ini sudah penuh, Bos. Biar biaya tetap terkendali, sementara aku jawab dari data internal dulu.\n\n".$this->offlineReply($agent, $question, $snapshot, $attachments, $facts),
                 'mode' => 'internal',
@@ -234,14 +231,16 @@ Temuan terakhirku: {$latest['summary']}";
         RunPlatformAiTask::dispatchAfterResponse($task->id, $key);
     }
 
+    /**
+     * Hanya untuk tugas yang belum sempat dimulai. Percobaan yang gagal TIDAK diulang otomatis: tiap
+     * percobaan berbayar. Pemilik mengulangnya dari papan, yang memberi tugas kunci baru.
+     */
     public function recoverPendingExecutions(): int
     {
         $count = 0;
         PlatformAiTask::where('status', 'approved')->whereNull('executed_at')->whereNotNull('idempotency_key')
             ->each(function ($task) use (&$count) {
-                $busy = PlatformAiTaskExecution::where('idempotency_key', $task->idempotency_key)
-                    ->whereIn('status', ['running', 'completed'])->exists();
-                if (! $busy) {
+                if (! PlatformAiTaskExecution::where('idempotency_key', $task->idempotency_key)->exists()) {
                     $this->dispatchExecution($task);
                     $count++;
                 }
@@ -281,7 +280,7 @@ Temuan terakhirku: {$latest['summary']}";
             $execution->update(['status' => 'failed', 'error' => $reason, 'finished_at' => now()]);
             $task->agent->messages()->create([
                 'role' => 'assistant',
-                'content' => "Bos, tugas \"{$task->title}\" belum bisa kuselesaikan: {$reason} Tugasnya tetap di In Progress; geser lagi ke In Progress kalau mau kucoba ulang.",
+                'content' => "Bos, tugas \"{$task->title}\" belum bisa kuselesaikan: {$reason} Aku berhenti dulu dan tidak mengulang sendiri. Kalau mau kucoba lagi, geser ke To Do List lalu ke In Progress.",
                 'meta' => ['mode' => 'internal', 'proactive' => true, 'task_id' => $task->id, 'failed' => true],
             ]);
             app(PlatformTelegramNotifications::class)->taskOutcome($task->fresh('agent'), false, $reason);
@@ -292,10 +291,7 @@ Temuan terakhirku: {$latest['summary']}";
 
             return;
         }
-        $budgetKey = 'platform-ai-chat:'.now()->format('Y-m-d');
-        $count = Cache::increment($budgetKey);
-        Cache::put($budgetKey, $count, now()->endOfDay());
-        if ($count > (int) config('services.yoka_ai.daily_request_budget', 250)) {
+        if (! PlatformAiBudget::take('chat', (int) config('services.yoka_ai.daily_request_budget', 250))) {
             $fail('jatah AI harian sudah penuh.');
 
             return;
@@ -574,7 +570,7 @@ Kalau mau, kita bedah bareng sekarang.';
         $today = \App\Models\SeoArticle::whereDate('published_at', today())->count();
         $total = \App\Models\SeoArticle::where('status', 'published')->count();
 
-        return ["Hari ini aku sudah menerbitkan {$today} dari batas 2 artikel; total artikel otomatis yang aktif {$total}.", 'Jaga kualitas sumber dan hindari keyword cannibalization sebelum menambah topik baru.', 'low', false, compact('today', 'total')];
+        return ["Hari ini terbit {$today} artikel; total artikel Watik yang aktif {$total}.", 'Jaga kualitas sumber dan hindari keyword cannibalization sebelum menambah topik baru.', 'low', false, compact('today', 'total')];
     }
 
     private function permissions(string $key): array
@@ -584,7 +580,7 @@ Kalau mau, kita bedah bareng sekarang.';
             'finance', 'accounting' => ['read_subscriptions', 'read_finance'],
             'cs' => ['read_tickets', 'draft_reply', 'read_subscriptions', 'draft_whatsapp'],
             'sales' => ['read_leads', 'draft_outreach'],
-            'seo' => ['research_web', 'read_articles', 'write_article', 'generate_article_image', 'publish_yoka_article'],
+            'seo' => ['research_web', 'read_articles', 'write_article', 'pick_article_photo', 'publish_after_review'],
             default => ['read_platform_metrics', 'create_recommendation'],
         };
     }
@@ -595,11 +591,9 @@ Kalau mau, kita bedah bareng sekarang.';
             return null;
         }
 
-        $budgetKey = 'platform-ai:'.now()->format('Y-m-d');
-        if (Cache::increment($budgetKey) > 50) {
+        if (! PlatformAiBudget::take('analysis', 50)) {
             return null;
         }
-        Cache::put($budgetKey, Cache::get($budgetKey), now()->endOfDay());
         $voice = $this->voice($agent);
 
         try {

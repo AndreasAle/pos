@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\PlatformAiAgent;
 use App\Models\PlatformAiTask;
+use App\Services\PlatformAgents\Seo\WatikWriter;
 use App\Services\PlatformAiOperations;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -13,16 +14,15 @@ class PublishWatikArticle implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 2;
-    public int $timeout = 240;
-    public array $backoff = [60, 300];
+    public int $tries = 1;
+    public int $timeout = 400;
 
     public function __construct(public string $slot) {}
 
     public function handle(PlatformAiOperations $operations): void
     {
         $agent = PlatformAiAgent::where('key', 'seo')->where('status', 'active')->first();
-        if (! $agent) {
+        if (! $agent || ! WatikWriter::ready() || WatikWriter::pendingDrafts() >= WatikWriter::MAX_PENDING_DRAFTS) {
             return;
         }
         $slot = now('Asia/Jakarta')->format('Y-m-d').'-'.$this->slot;
@@ -30,7 +30,7 @@ class PublishWatikArticle implements ShouldQueue
             'platform_ai_agent_id' => $agent->id,
             'type' => 'seo_article',
             'title' => 'Draf artikel SEO rutin · '.now('Asia/Jakarta')->format('d M Y H:i'),
-            'summary' => 'Riset peluang keyword terbaik yang belum pernah dibahas, tulis artikel mendalam, dan buat gambar relevan untuk direview Bos.',
+            'summary' => 'Riset peluang keyword terbaik yang belum pernah dibahas, tulis artikel mendalam, dan pilih foto relevan untuk direview Bos.',
             'status' => 'approved', 'risk' => 'low', 'requires_approval' => true,
             'payload' => ['slot' => $this->slot, 'stage' => 'drafting', 'scheduled' => true],
         ]);

@@ -17,7 +17,7 @@ class PublishWatikNow extends Command
         PublishWatikArticle::dispatchSync($slot);
         $task = PlatformAiTask::where('idempotency_key', 'watik-'.now('Asia/Jakarta')->format('Y-m-d').'-'.$slot)->first();
         if (! $task) {
-            $this->warn('Draf tidak dibuat karena Watik sedang nonaktif.');
+            $this->warn('Draf tidak dibuat: Watik nonaktif atau terlalu banyak draf belum direview.');
             return self::SUCCESS;
         }
 

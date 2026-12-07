@@ -35,7 +35,10 @@ return [
 
     'seo_writer' => [
         'enabled' => (bool) env('WATIK_SEO_ENABLED', true),
-        'image_model' => env('YOKA_AI_IMAGE_MODEL', 'gpt-image-2'),
+        // Sengaja tidak memakai deep_model: kosong = model hemat yoka_ai.model.
+        'model' => env('WATIK_SEO_MODEL'),
+        'search_context' => env('WATIK_SEARCH_CONTEXT', 'low'),
+        'pexels_key' => env('PEXELS_API_KEY'),
     ],
 
     /*

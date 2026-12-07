@@ -53,6 +53,9 @@
                     <figure class="mt-5 overflow-hidden rounded-[22px] bg-slate-100 sm:mt-7 lg:rounded-[26px]">
                         <img src="{{ asset($article['image']) }}" alt="{{ $article['keyword'] }}" class="aspect-[16/8.5] w-full object-cover">
                     </figure>
+                    @if(! empty($article['image_credit']))
+                        <p class="mt-2 text-xs text-slate-500">Foto: <a href="{{ $article['image_credit']['url'] }}" target="_blank" rel="noopener nofollow" class="underline">{{ $article['image_credit']['photographer'] }} di Pexels</a></p>
+                    @endif
                     <div class="mt-7 grid gap-6 border-b border-slate-200 pb-8 sm:mt-9 sm:pb-10 lg:grid-cols-[minmax(0,1fr)_260px] lg:items-end">
                         <div>
                             <span class="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[.1em] text-[#15803D]">{{ $article['category'] }}</span>

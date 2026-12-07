@@ -105,8 +105,8 @@ class PlatformAiWorkforceV3Test extends TestCase
 
     public function test_every_agent_has_a_distinct_judgment_style(): void
     {
-        $this->assertCount(7, AgentBrain::JUDGMENT);
-        $this->assertCount(7, array_unique(AgentBrain::JUDGMENT));
+        $this->assertCount(8, AgentBrain::JUDGMENT);
+        $this->assertCount(8, array_unique(AgentBrain::JUDGMENT));
         $this->assertStringContainsString('Jangan otomatis setuju', AgentBrain::JUDGMENT['chief']);
         $this->assertStringContainsString('HITUNG langsung', AgentBrain::JUDGMENT['finance']);
     }

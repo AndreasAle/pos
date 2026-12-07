@@ -50,7 +50,7 @@ class PlatformAiTeamTest extends TestCase
         $this->platformSession($this->admin())->get(route('platform.ai-team.index'))
             ->assertOk()->assertSee('Chief of Staff')->assertSee('Marketing Intelligence')->assertSee('Sales Development');
 
-        $this->assertDatabaseCount('platform_ai_agents', 7);
+        $this->assertDatabaseCount('platform_ai_agents', 8);
     }
 
     public function test_non_super_admin_cannot_access_ai_control_plane(): void
@@ -357,7 +357,7 @@ class PlatformAiTeamTest extends TestCase
         }
 
         $requests = collect(Http::recorded())->filter(fn ($call) => str_contains($call[0]->url(), '/chat/completions'));
-        $this->assertCount(7, $requests);
+        $this->assertCount(8, $requests);
         foreach ($requests as [$request]) {
             $prompt = json_encode($request->data()['messages'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             $this->assertStringContainsString('FAKTA KOMERSIAL RESMI YOKA', $prompt);

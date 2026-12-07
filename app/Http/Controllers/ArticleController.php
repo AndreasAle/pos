@@ -295,6 +295,7 @@ class ArticleController extends Controller
                 'keyword' => $article->keyword,
                 'category' => $article->category,
                 'image' => $article->image,
+                'image_credit' => $article->image_credit,
                 'minutes' => $article->minutes,
                 'published' => $article->published_at->toDateString(),
                 'intro' => $article->intro,

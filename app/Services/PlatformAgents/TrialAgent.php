@@ -7,7 +7,6 @@ use App\Models\Order;
 use App\Models\PlatformAiAgent;
 use App\Models\PlatformAiTask;
 use App\Services\PlatformWhatsApp;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -119,13 +118,7 @@ class TrialAgent
 
     private function budgetAllows(): bool
     {
-        $key = 'platform-ai:'.now()->format('Y-m-d');
-        if (Cache::increment($key) > 50) {
-            return false;
-        }
-        Cache::put($key, Cache::get($key), now()->endOfDay());
-
-        return true;
+        return \App\Services\PlatformAiBudget::take('analysis', 50);
     }
 
     private function tools(): array
