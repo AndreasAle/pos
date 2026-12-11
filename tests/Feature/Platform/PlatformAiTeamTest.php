@@ -436,6 +436,23 @@ class PlatformAiTeamTest extends TestCase
         ]);
     }
 
+    public function test_analysis_calls_are_counted_and_stop_at_the_daily_cost_budget(): void
+    {
+        config(['services.yoka_ai.key' => 'test-key', 'services.yoka_ai.url' => 'https://ai.test/v1', 'services.yoka_ai.daily_cost_budget_usd' => 0.001]);
+        Http::fake(['https://ai.test/v1/chat/completions' => Http::response([
+            'choices' => [['message' => ['content' => json_encode(['summary' => 'Ok'])]]],
+            'usage' => ['prompt_tokens' => 5000, 'completion_tokens' => 500],
+        ])]);
+        app(PlatformAiOperations::class)->ensureAgents();
+        $agent = PlatformAiAgent::where('key', 'marketing')->firstOrFail();
+
+        app(PlatformAiOperations::class)->run($agent, true);
+        app(PlatformAiOperations::class)->run($agent, true);
+
+        Http::assertSentCount(1);
+        $this->assertDatabaseHas('platform_ai_runs', ['operation' => 'analysis.reason', 'input_tokens' => 5000, 'output_tokens' => 500]);
+    }
+
     private function trialBusiness(int $daysLeft = 3): Business
     {
         $b = Business::factory()->create(['name' => 'Kopi Senja', 'phone' => '081234567890']);

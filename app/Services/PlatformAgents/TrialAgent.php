@@ -6,6 +6,7 @@ use App\Models\BusinessSubscription;
 use App\Models\Order;
 use App\Models\PlatformAiAgent;
 use App\Models\PlatformAiTask;
+use App\Services\PlatformAiTelemetry;
 use App\Services\PlatformWhatsApp;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -136,14 +137,22 @@ class TrialAgent
             ['role' => 'user', 'content' => 'Jalankan follow-up trial hari ini.'],
         ];
 
+        $telemetry = app(PlatformAiTelemetry::class);
+        $model = (string) (config('services.yoka_ai.deep_model') ?: config('services.yoka_ai.model'));
+
         try {
             for ($step = 0; $step < self::MAX_STEPS; $step++) {
+                if ($telemetry->dailyBudgetReached()) {
+                    return $this->drafted !== [];
+                }
+                $started = microtime(true);
                 $res = Http::baseUrl(rtrim((string) config('services.yoka_ai.url'), '/'))
                     ->withToken(config('services.yoka_ai.key'))->timeout((int) config('services.yoka_ai.timeout', 25))
                     ->post('/chat/completions', [
-                        'model' => config('services.yoka_ai.deep_model') ?: config('services.yoka_ai.model'),
+                        'model' => $model,
                         'temperature' => 0.3, 'messages' => $messages, 'tools' => $this->tools(), 'tool_choice' => 'auto',
                     ])->throw();
+                $telemetry->record($agent, 'analysis.trial', $model, $started, $res->json() ?? []);
                 $msg = data_get($res->json(), 'choices.0.message');
                 if (! is_array($msg)) {
                     return false;
@@ -165,6 +174,7 @@ class TrialAgent
 
             return true;
         } catch (\Throwable $e) {
+            $telemetry->record($agent, 'analysis.trial', $model, $started ?? microtime(true), [], $e);
             Log::warning('Trial agent loop failed', ['exception' => class_basename($e)]);
 
             return $this->drafted !== [];

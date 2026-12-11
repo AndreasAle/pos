@@ -587,7 +587,8 @@ Kalau mau, kita bedah bareng sekarang.';
 
     private function reason(PlatformAiAgent $agent, string $summary, string $recommendation, array $facts): ?array
     {
-        if (! filled(config('services.yoka_ai.key'))) {
+        $telemetry = app(PlatformAiTelemetry::class);
+        if (! filled(config('services.yoka_ai.key')) || $telemetry->dailyBudgetReached()) {
             return null;
         }
 
@@ -595,13 +596,15 @@ Kalau mau, kita bedah bareng sekarang.';
             return null;
         }
         $voice = $this->voice($agent);
+        $model = (string) (config('services.yoka_ai.deep_model') ?: config('services.yoka_ai.model'));
+        $started = microtime(true);
 
         try {
             $response = Http::baseUrl(rtrim((string) config('services.yoka_ai.url'), '/'))
                 ->withToken(config('services.yoka_ai.key'))
                 ->timeout((int) config('services.yoka_ai.timeout', 25))
                 ->post('/chat/completions', [
-                    'model' => config('services.yoka_ai.deep_model') ?: config('services.yoka_ai.model'),
+                    'model' => $model,
                     'temperature' => 0.2,
                     'response_format' => ['type' => 'json_object'],
                     'messages' => [
@@ -609,12 +612,14 @@ Kalau mau, kita bedah bareng sekarang.';
                         ['role' => 'user', 'content' => json_encode(['baseline_summary' => $summary, 'baseline_recommendation' => $recommendation, 'facts' => $facts], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)],
                     ],
                 ])->throw();
+            $telemetry->record($agent, 'analysis.reason', $model, $started, $response->json() ?? []);
 
             $content = data_get($response->json(), 'choices.0.message.content');
             $decoded = is_string($content) ? json_decode($content, true) : null;
 
             return is_array($decoded) ? array_intersect_key($decoded, array_flip(['summary', 'recommendation', 'priorities', 'message'])) : null;
         } catch (\Throwable $e) {
+            $telemetry->record($agent, 'analysis.reason', $model, $started, [], $e);
             Log::warning('Platform AI reasoning failed', ['agent' => $agent->key, 'exception' => class_basename($e)]);
 
             return null;
